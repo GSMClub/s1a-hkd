@@ -811,6 +811,7 @@ function setupEventListeners() {
   setupDragAndDropDelegation();
   setupContextMenus();
   setupFileDragAndDrop();
+  setupGlobalSearch();
 }
 
 // --- Tabs & UI Updates ---
@@ -2035,6 +2036,301 @@ async function exportToExcel(period, isYearly = false) {
   }
 }
 
+
+// --- Global Search (Across All Months & Years) ---
+
+function normalizeSearchText(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim();
+}
+
+function searchAllTransactions(query, transactions = appData.transactions) {
+  const normQuery = normalizeSearchText(query);
+  const list = Array.isArray(transactions) ? transactions : [];
+  if (!normQuery) {
+    return { results: [], totalCash: 0, totalTransfer: 0, total: 0 };
+  }
+
+  const tokens = normQuery.split(/\s+/).filter(Boolean);
+  const matched = [];
+
+  for (const tx of list) {
+    if (!tx || typeof tx !== 'object') continue;
+    const { cash, transfer, total } = getTxAmounts(tx);
+    const dateIso = String(tx.date || '');
+    const dateVN = formatDateVN(dateIso);
+    const monthYear = dateVN.length >= 10 ? dateVN.slice(3) : '';
+    const payTerms = [];
+    if (cash > 0) payTerms.push('tien mat tm');
+    if (transfer > 0) payTerms.push('chuyen khoan ck');
+
+    const haystack = [
+      normalizeSearchText(tx.description),
+      dateIso.toLowerCase(),
+      dateVN.toLowerCase(),
+      monthYear.toLowerCase(),
+      String(cash),
+      String(transfer),
+      String(total),
+      payTerms.join(' ')
+    ].join(' ');
+
+    const isMatch = tokens.every(tok => {
+      if (haystack.includes(tok)) return true;
+      const digitsOnly = tok.replace(/[.,₫đ]/g, '');
+      return digitsOnly.length > 0 && /^\d+$/.test(digitsOnly) && haystack.includes(digitsOnly);
+    });
+
+    if (isMatch) {
+      matched.push(tx);
+    }
+  }
+
+  matched.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+  let totalCash = 0;
+  let totalTransfer = 0;
+  matched.forEach(item => {
+    const { cash, transfer } = getTxAmounts(item);
+    totalCash += cash;
+    totalTransfer += transfer;
+  });
+
+  return {
+    results: matched,
+    totalCash,
+    totalTransfer,
+    total: totalCash + totalTransfer
+  };
+}
+
+function highlightSearchMatch(text, query) {
+  const raw = String(text ?? '');
+  const normQuery = normalizeSearchText(query);
+  if (!normQuery || !raw) return escapeHtml(raw);
+
+  const tokens = normQuery.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return escapeHtml(raw);
+
+  // Build normalized string with index mapping back to original raw string
+  let normStr = '';
+  const idxMap = [];
+  for (let i = 0; i < raw.length; i++) {
+    const piece = raw[i]
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase();
+    for (let k = 0; k < piece.length; k++) {
+      normStr += piece[k];
+      idxMap.push(i);
+    }
+  }
+
+  const ranges = [];
+  for (const tok of tokens) {
+    let startPos = 0;
+    while (startPos < normStr.length) {
+      const found = normStr.indexOf(tok, startPos);
+      if (found === -1) break;
+      const origStart = idxMap[found];
+      const origEnd = idxMap[found + tok.length - 1] + 1;
+      ranges.push([origStart, origEnd]);
+      startPos = found + tok.length;
+    }
+  }
+
+  if (ranges.length === 0) return escapeHtml(raw);
+
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [ranges[0]];
+  for (let i = 1; i < ranges.length; i++) {
+    const last = merged[merged.length - 1];
+    if (ranges[i][0] <= last[1]) {
+      last[1] = Math.max(last[1], ranges[i][1]);
+    } else {
+      merged.push(ranges[i]);
+    }
+  }
+
+  let html = '';
+  let cursor = 0;
+  for (const [s, e] of merged) {
+    if (s > cursor) html += escapeHtml(raw.slice(cursor, s));
+    html += `<mark>${escapeHtml(raw.slice(s, e))}</mark>`;
+    cursor = e;
+  }
+  if (cursor < raw.length) html += escapeHtml(raw.slice(cursor));
+  return html;
+}
+
+function setupGlobalSearch() {
+  const btnOpen = document.getElementById('btn-global-search');
+  const overlay = document.getElementById('global-search-overlay');
+  const input = document.getElementById('global-search-input');
+  const btnClear = document.getElementById('btn-global-search-clear');
+  const btnClose = document.getElementById('btn-global-search-close');
+  const summaryEl = document.getElementById('global-search-summary');
+  const resultsEl = document.getElementById('global-search-results');
+
+  if (!btnOpen || !overlay || !input || !summaryEl || !resultsEl) return;
+
+  let highlightTimer = null;
+
+  function renderGlobalSearch(query) {
+    const trimmed = String(query || '').trim();
+    if (btnClear) btnClear.hidden = trimmed.length === 0;
+
+    if (!trimmed) {
+      summaryEl.innerHTML = '';
+      const totalRecords = Array.isArray(appData.transactions) ? appData.transactions.length : 0;
+      resultsEl.innerHTML = `
+        <div class="global-search-empty">
+          Nhập từ khóa để tìm xuyên suốt <strong>${totalRecords}</strong> giao dịch của mọi tháng &amp; năm.<br>
+          Hỗ trợ: nội dung không dấu, ngày (<code>dd/mm/yyyy</code>, <code>mm/yyyy</code>), số tiền, <code>tiền mặt</code> / <code>chuyển khoản</code>.
+        </div>
+      `;
+      return;
+    }
+
+    const { results, totalCash, totalTransfer, total } = searchAllTransactions(trimmed, appData.transactions);
+
+    summaryEl.innerHTML = `
+      <span>Tìm thấy <strong>${results.length}</strong> giao dịch</span>
+      <span>Tổng: <strong>${escapeHtml(formatVND(total))}</strong></span>
+      <span>TM: <strong>${escapeHtml(formatVND(totalCash))}</strong></span>
+      <span>CK: <strong>${escapeHtml(formatVND(totalTransfer))}</strong></span>
+    `;
+
+    if (results.length === 0) {
+      resultsEl.innerHTML = `
+        <div class="global-search-empty">
+          Không tìm thấy giao dịch nào khớp với "<strong>${escapeHtml(trimmed)}</strong>".
+        </div>
+      `;
+      return;
+    }
+
+    resultsEl.innerHTML = results.map(tx => {
+      const { cash, transfer, total: txTotal } = getTxAmounts(tx);
+      const dateVN = formatDateVN(tx.date);
+      const period = String(tx.date || '').slice(0, 7);
+      const periodLabel = period.length === 7 ? `T${parseInt(period.slice(5, 7), 10)}/${period.slice(0, 4)}` : '';
+      let subHtml = '';
+      if (cash > 0 && transfer > 0) {
+        subHtml = `TM: ${escapeHtml(formatVND(cash))} · CK: ${escapeHtml(formatVND(transfer))}`;
+      } else if (cash > 0) {
+        subHtml = 'Tiền mặt';
+      } else if (transfer > 0) {
+        subHtml = 'Chuyển khoản';
+      } else {
+        subHtml = '-';
+      }
+
+      return `
+        <button type="button" class="global-search-item" data-tx-id="${escapeHtml(tx.id)}" data-tx-period="${escapeHtml(period)}">
+          <div class="global-search-item-left">
+            <div class="global-search-item-meta">
+              <span class="global-search-period-badge">${escapeHtml(periodLabel)}</span>
+              <span>${highlightSearchMatch(dateVN, trimmed)}</span>
+            </div>
+            <div class="global-search-item-desc">${highlightSearchMatch(tx.description, trimmed)}</div>
+          </div>
+          <div class="global-search-item-right">
+            <div class="global-search-item-amount">${escapeHtml(formatVND(txTotal))}</div>
+            <div class="global-search-item-sub">${subHtml}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openGlobalSearch() {
+    overlay.classList.add('active');
+    overlay.setAttribute('aria-hidden', 'false');
+    renderGlobalSearch(input.value);
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 30);
+  }
+
+  function closeGlobalSearch() {
+    overlay.classList.remove('active');
+    overlay.setAttribute('aria-hidden', 'true');
+  }
+
+  btnOpen.addEventListener('click', openGlobalSearch);
+  if (btnClose) btnClose.addEventListener('click', closeGlobalSearch);
+  if (btnClear) {
+    btnClear.addEventListener('click', () => {
+      input.value = '';
+      renderGlobalSearch('');
+      input.focus();
+    });
+  }
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeGlobalSearch();
+  });
+
+  input.addEventListener('input', () => {
+    renderGlobalSearch(input.value);
+  });
+
+  resultsEl.addEventListener('click', (e) => {
+    const itemBtn = e.target.closest('.global-search-item');
+    if (!itemBtn) return;
+    const txId = itemBtn.getAttribute('data-tx-id');
+    const txPeriod = itemBtn.getAttribute('data-tx-period');
+    closeGlobalSearch();
+
+    if (txPeriod && /^\d{4}-\d{2}$/.test(txPeriod)) {
+      currentPeriod = txPeriod;
+      const headerNative = document.getElementById('header-month-native');
+      if (headerNative) headerNative.value = currentPeriod;
+      updateMonthTabsUI();
+    }
+
+    switchTab('list');
+
+    requestAnimationFrame(() => {
+      const targetEl = Array.from(document.querySelectorAll('#ledger-list-container .ledger-item'))
+        .find(el => el.getAttribute('data-id') === txId);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.remove('tx-highlight');
+        void targetEl.offsetWidth;
+        targetEl.classList.add('tx-highlight');
+        if (highlightTimer) clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => {
+          targetEl.classList.remove('tx-highlight');
+        }, 1500);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+      e.preventDefault();
+      if (overlay.classList.contains('active')) {
+        input.focus();
+        input.select();
+      } else {
+        openGlobalSearch();
+      }
+      return;
+    }
+    if (e.key === 'Escape' && overlay.classList.contains('active')) {
+      e.preventDefault();
+      closeGlobalSearch();
+    }
+  });
+}
 
 // Register PWA Service Worker only on real HTTPS web (never on Tauri/Android/HarmonyOS)
 if (

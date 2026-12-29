@@ -44,13 +44,18 @@
       </div>
     </div>
     <div class="header-right">
-      <div class="month-selector-header-container" id="month-selector-container">
-        <button type="button" class="month-selector-header" id="header-month" title="Chọn tháng kê khai">
-          <i data-lucide="calendar" style="width: 16px; height: 16px;"></i>
-          <span id="month-display-header">Tháng 5/2026</span>
-          <i data-lucide="chevron-down" style="width: 14px; height: 14px; margin-left: 2px;"></i>
+      <div class="header-actions">
+        <button type="button" class="btn-global-search" id="btn-global-search" aria-label="Tìm kiếm giao dịch" title="Tìm kiếm giao dịch (Ctrl+K)">
+          <i data-lucide="search" style="width: 16px; height: 16px;"></i>
         </button>
-        <input type="month" id="header-month-native" class="vn-date-native" tabindex="-1" aria-hidden="true">
+        <div class="month-selector-header-container" id="month-selector-container">
+          <button type="button" class="month-selector-header" id="header-month" title="Chọn tháng kê khai">
+            <i data-lucide="calendar" style="width: 16px; height: 16px;"></i>
+            <span id="month-display-header">Tháng 5/2026</span>
+            <i data-lucide="chevron-down" style="width: 14px; height: 14px; margin-left: 2px;"></i>
+          </button>
+          <input type="month" id="header-month-native" class="vn-date-native" tabindex="-1" aria-hidden="true">
+        </div>
       </div>
     </div>
   </header>
@@ -667,6 +672,22 @@
       <i data-lucide="folder-up" style="width: 48px; height: 48px; stroke-width: 1.5; color: #fff;"></i>
       <h3 style="font-family: var(--font-title); font-size: 1.4rem; font-weight: 700; margin-top: 10px;">Thả file JSON vào đây</h3>
       <p style="font-size: 0.85rem; opacity: 0.85; margin-top: 4px;">Để tự động nhập và khôi phục dữ liệu sổ sách doanh thu</p>
+    </div>
+  </div>
+
+  <!-- Global Search Overlay -->
+  <div class="global-search-overlay" id="global-search-overlay" role="dialog" aria-modal="true" aria-label="Tìm kiếm giao dịch toàn cục" aria-hidden="true">
+    <div class="global-search-panel" id="global-search-panel">
+      <div class="global-search-bar">
+        <i data-lucide="search" class="global-search-icon" style="width: 18px; height: 18px;"></i>
+        <input type="text" id="global-search-input" class="global-search-input" placeholder="Tìm nội dung, ngày (dd/mm/yyyy), số tiền, TM/CK..." autocomplete="off" spellcheck="false">
+        <button type="button" class="global-search-clear" id="btn-global-search-clear" aria-label="Xóa từ khóa" title="Xóa từ khóa" hidden>
+          <i data-lucide="x-circle" style="width: 16px; height: 16px;"></i>
+        </button>
+        <button type="button" class="global-search-close" id="btn-global-search-close" aria-label="Đóng tìm kiếm" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="global-search-summary" id="global-search-summary"></div>
+      <div class="global-search-results" id="global-search-results"></div>
     </div>
   </div>
 
