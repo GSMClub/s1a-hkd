@@ -41,3 +41,13 @@ Phát triển bởi **Á Châu Mobile** (Phường Sơn Tây, Hà Nội).
 
 - Đây là ứng dụng cộng đồng miễn phí hỗ trợ ghi chép theo biểu mẫu ban hành kèm Thông tư 152/2025/TT-BTC, **không phải** phần mềm chính thức của Cơ quan Thuế. Hộ kinh doanh tự kiểm tra tính chính xác của số liệu và lưu trữ tài liệu tối thiểu 5 năm theo quy định.
 - Sử dụng các thư viện mã nguồn mở: [Tauri v2](https://v2.tauri.app/) (MIT/Apache-2.0), [Lucide Icons](https://lucide.dev/) (ISC), [SheetJS Community Edition](https://sheetjs.com/) (Apache-2.0).
+<img width="859" height="1028" alt="PC3-1" src="https://github.com/user-attachments/assets/bb0cd00f-d192-46bc-aef1-b758f5087371" />
+<img width="859" height="1030" alt="PC3" src="https://github.com/user-attachments/assets/aea1acaf-bca0-4bcd-b74a-21331cd410a4" />
+<img width="860" height="1033" alt="PC2" src="https://github.com/user-attachments/assets/fd52d4f5-1fb8-4476-b6fa-2d52a9c8af61" />
+<img width="860" height="1031" alt="PC1" src="https://github.com/user-attachments/assets/84bb19d7-edd6-48d0-8821-7229e431f2a6" />
+<img width="858" height="1032" alt="PC5-1" src="https://github.com/user-attachments/assets/f8bd4be6-bf59-4a6c-8834-4dad793fea37" />
+<img width="860" height="1031" alt="PC5" src="https://github.com/user-attachments/assets/f2a12cd8-99b2-4943-9f63-0e78ed0f994d" />
+<img width="857" height="1029" alt="PC4-3" src="https://github.com/user-attachments/assets/9406fab5-0f6c-46c5-a96b-d388b58876aa" />
+<img width="857" height="1027" alt="PC4-2" src="https://github.com/user-attachments/assets/1f302a4f-5218-4f42-8e5a-a9be0e46580d" />
+<img width="860" height="1027" alt="PC4-1" src="https://github.com/user-attachments/assets/1bf1252d-2591-45a1-813b-ed0691dc7d3e" />
+<img width="859" height="1031" alt="PC4" src="https://github.com/user-attachments/assets/d06bce00-38f1-426c-a53c-6fe4e175f14b" />
